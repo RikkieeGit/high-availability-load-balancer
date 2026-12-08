@@ -1,0 +1,41 @@
+services:
+  app:
+    build: ../../app
+    image: lb-lab-app:latest
+    container_name: lb-lab-app
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?set SERVER_NAME in .env}
+      MAX_WORK_MS: ${MAX_WORK_MS:-2000}
+    ports:
+      - "${TAILSCALE_IP:?set TAILSCALE_IP in .env}:8000:8000"
+    mem_limit: 200m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  node_exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: lb-lab-node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - "--web.listen-address=${TAILSCALE_IP:?set TAILSCALE_IP in .env}:9100"
+      - "--path.rootfs=/host"
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
