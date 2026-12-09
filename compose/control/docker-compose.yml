@@ -1,0 +1,19 @@
+services:
+  haproxy:
+    image: haproxy:2.8-alpine
+    container_name: lb-lab-haproxy
+    restart: unless-stopped
+    environment:
+      WORKER1_IP: ${WORKER1_IP:?set WORKER1_IP in .env}
+      WORKER2_IP: ${WORKER2_IP:?set WORKER2_IP in .env}
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "80:80"
+      - "${TAILSCALE_IP:?set TAILSCALE_IP in .env}:8404:8404"
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
