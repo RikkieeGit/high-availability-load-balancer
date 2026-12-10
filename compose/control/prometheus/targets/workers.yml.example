@@ -1,0 +1,8 @@
+# Copy to workers.yml on control-panel and put each worker's Tailscale IP here.
+# The real workers.yml is never committed to Git.
+- targets: ["100.x.y.z"]
+  labels:
+    worker: worker-oracle1
+- targets: ["100.x.y.z"]
+  labels:
+    worker: worker-oracle2
