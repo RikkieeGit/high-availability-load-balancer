@@ -7,7 +7,7 @@ services:
       WORKER1_IP: ${WORKER1_IP:?set WORKER1_IP in .env}
       WORKER2_IP: ${WORKER2_IP:?set WORKER2_IP in .env}
     volumes:
-      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./${HAPROXY_CONFIG:-haproxy.cfg}:/usr/local/etc/haproxy/haproxy.cfg:ro
     ports:
       - "80:80"
       - "${TAILSCALE_IP:?set TAILSCALE_IP in .env}:8404:8404"
