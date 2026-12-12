@@ -2,7 +2,7 @@
 
 A hands-on infrastructure project that spreads traffic across servers on different cloud providers, survives server failures, and shows live per-server load on a dashboard.
 
-> **Status:** infrastructure, worker app, load balancer, monitoring and the first three load experiments are done. Alerting and the harder failure experiments are next. See [Progress](#progress).
+> **Status:** infrastructure, worker app, load balancer, monitoring and four load experiments are done. Alerting, a retuned connection limit and the silent-failure test are next. See [Progress](#progress).
 
 ---
 
@@ -111,7 +111,7 @@ Real `.env` files and `workers.yml` stay on the servers and are never committed.
 
 ## Results
 
-Measured from `control-panel` through HAProxy, with a request mix of 80% `GET /` and 20% `GET /work` (20 to 100 ms of CPU burn).
+Measured from `control-panel` through HAProxy, with a request mix of 80% `GET /` and 20% `GET /work` (20 to 100 ms of CPU burn). All latency includes the roughly 150 ms Helsinki to India round trip.
 
 | Experiment | Requests | Failed | Responses (oracle1 / oracle2) | Latency (median / p95 / max) |
 |---|---|---|---|---|
@@ -119,22 +119,37 @@ Measured from `control-panel` through HAProxy, with a request mix of 80% `GET /`
 | 2. Ramp, 2 to 60 req/s over about 4.5 min | 6,960 | 0 | 3,480 / 3,480 | 152 ms / 266 ms / 805 ms |
 | 3. Failover, one worker stopped, 10 req/s for 2 min | 1,201 | 0 | 343 / 858 | 152 ms / 296 ms / 1.41 s |
 
-What these show:
+### Experiment 2b and 4: pushing past the limit (20 to 180 req/s over 4.5 min)
 
-- **Round robin splits traffic exactly evenly** under steady and ramping load.
-- **Both workers handled 60 req/s with no failures.** p95 latency rose only from 249 ms to 266 ms across the whole ramp, so the workers' limit was not reached.
-- **Most of the latency is the network.** The fastest request took about 148 ms, which is the Helsinki to India round trip. The app itself answers in a few milliseconds.
-- **Failover with a stopped worker lost no requests.** Worker 1 served 343 of the 1,201 responses, so it was out of rotation for a large part of the test, and worker 2 absorbed the traffic. The slowest request (1.41 s) is most likely one that was in flight when the worker stopped and was retried on the other, but the data does not confirm this.
-- **Health checks cost about 300 ms each** across regions, as shown on the HAProxy stats page.
+| Run | Requests | Failed | Median / p95 / max | Responses (oracle1 / oracle2) | False DOWN events |
+|---|---|---|---|---|---|
+| Baseline (2 s check timeout, 2 failures) | 26,384 | 303 (1.14%) | 274 ms / 1.67 s / 5.0 s | 13,093 / 12,988 | 2, about 5 s each |
+| B: 5 s check timeout, 3 failures | 26,431 | 0 | 261 ms / 1.64 s / 4.9 s | 13,238 / 13,193 | none seen |
+| C: max 20 connections per worker, 3 s queue | 26,224 | 693 (2.64%) | 325 ms / 3.26 s / 3.7 s | 12,841 / 12,690 | none seen |
 
-Other measurements:
+Each variant was run once, so differences are indicative, not proven.
+
+### What the results show
+
+- **Round robin splits traffic evenly** in every run, to within about 1%.
+- **The workers handle 60 req/s without trouble and degrade somewhere above that.** At up to 180 req/s the median rose from 152 ms to about 270 ms and p95 from 0.27 s to about 1.7 s.
+- **Most latency is network.** The fastest request took about 148 ms, the Helsinki to India round trip. The app itself answers in a few milliseconds.
+- **Health checks caused false alarms under overload.** In the baseline run HAProxy marked each worker DOWN for about 5 s with `Layer7 timeout` (check duration 2.1 to 2.2 s against a 2 s limit). The workers were busy, not dead. The two events did not overlap, so the service stayed up.
+- **Variant B (tolerant checks) showed no flaps and no failed requests,** but latency was the same as the baseline, so the overload itself was unchanged. The 303 baseline failures were probably requests hitting the 5 s client timeout (the slowest request in B was 4.9 s), so the difference may be partly luck.
+- **Variant C (connection limit) was worse than the baseline on the client side.** The 693 failures match HAProxy's 503 count (about 690 in Prometheus), and p95 doubled because requests waited up to 3 s in the queue. A likely cause is that a limit of 20 is too low, since each connection is held for the whole cross-region round trip, so it started throttling healthy workers. This is a hypothesis to test, not a finding.
+- **Failover with a cleanly stopped worker lost no requests** (0 of 1,201 with the baseline checks, 0 of 1,201 with variant B), because HAProxy resends refused connections to the other worker immediately.
+- **Failure detection time (measured locally, no network delay):** baseline 2.1 to 3.8 s, variant B 6.1 to 7.8 s. Variant B trades about 4 seconds of slower detection for fewer false alarms.
+
+### Other observations
 
 | Check | Result |
 |---|---|
 | Round-trip latency, Helsinki to workers | about 150 ms over a direct Tailscale path |
+| Health check round trip | about 300 ms |
 | Worker memory footprint | app about 34 MiB, node_exporter about 19 MiB, over 450 MiB still available on a 1 GB server |
+| Unexplained outage | on Dec 12 `worker-oracle1` was unreachable for about 19 s (`Layer4 timeout`) with no test running; HAProxy detected it and recovered on its own |
 
-Raw k6 output for each run is saved in `load-tests/results/`.
+Raw k6 output for each run is saved in `load-tests/results/`. The procedure and a results template for experiment 4 are in `docs/experiment-4.md`.
 
 ## Development plan
 
@@ -144,7 +159,7 @@ Raw k6 output for each run is saved in `load-tests/results/`.
 | 2. App | Worker app with health, normal, CPU-burn and metrics endpoints, deployed to both workers | done |
 | 3. Balancer | HAProxy with round robin and active health checks | done |
 | 4. Observability | Prometheus, exporters, Grafana dashboard, then alerts | dashboard done, alerts next |
-| 5. Experiments | Load and failure tests, recording the numbers | experiments 1 to 3 done |
+| 5. Experiments | Load and failure tests, recording the numbers | experiments 1 to 4 run, more planned |
 | 6. Hardening | Firewall rules, TLS, known-limitations list | planned |
 | 7. Automation | GitHub Actions deploys, then Ansible and Terraform so the setup can be rebuilt from scratch | planned |
 | 8. Write-up | Diagrams, dashboard screenshots, results table | in progress |
@@ -154,9 +169,9 @@ Raw k6 output for each run is saved in `load-tests/results/`.
 | # | Experiment | State |
 |---|---|---|
 | 1 | Steady load with round robin: does traffic split evenly? | done |
-| 2 | Ramp to overload: at what request rate does each worker degrade? | partly done, 60 req/s did not reach the limit |
+| 2 | Ramp to overload: at what request rate does each worker degrade? | done, degradation between 60 and 180 req/s; which server saturates first is not yet confirmed |
 | 3 | Kill one worker mid-test: how many requests fail, and how long until recovery? | done for a clean stop |
-| 4 | Tune health check timing: failover speed against false-alarm trade-off | planned |
+| 4 | Tune health check timing and overload protection | variants B and C run once; retuned C planned |
 | 5 | Compare round robin, least connections and weighted balancing | planned |
 | 6 | Cut the network link to one worker: network fault versus crash | planned |
 | 7 | Control plane failure: documented as a known single point of failure | planned |
@@ -183,9 +198,10 @@ Raw k6 output for each run is saved in `load-tests/results/`.
 - [x] HAProxy load balancing and health checks
 - [x] Prometheus and Grafana dashboard
 - [x] k6 load tests: steady, ramp and failover
-- [ ] Control plane CPU and memory panel (node_exporter on `control-panel`)
-- [ ] Harder ramp to find the workers' limit
-- [ ] Silent-failure experiment (network cut) and health check tuning
+- [x] Control plane CPU and memory monitoring (node_exporter on `control-panel`)
+- [x] Harder ramp (up to 180 req/s) and health check variants B and C
+- [ ] Retune the connection limit (variant C2) and confirm which server saturates first
+- [ ] Silent-failure experiment (network cut)
 - [ ] Least connections and weighted balancing comparison
 - [ ] Alerting
 - [ ] Host firewall on the workers (currently protected by Oracle network rules and Tailscale-only port binding)
@@ -198,7 +214,8 @@ Raw k6 output for each run is saved in `load-tests/results/`.
 - Both workers are in the same region, so a regional outage affects both. A third worker elsewhere would address this.
 - The workers have only 1 GB of RAM and a small share of one CPU, so the application and exporters must stay small. This is also useful, since overload is easy to demonstrate.
 - Cross-region latency (about 150 ms) is included in measured response times.
-- k6 runs on the same two vCPUs as HAProxy, Prometheus and Grafana, and the control plane's own CPU is not monitored yet, so a much heavier ramp could be limited by the control plane and not by the workers.
+- k6 runs on the same two vCPUs as HAProxy, Prometheus and Grafana. The control plane's CPU is now monitored, but its peak during the ramps has not been checked yet, so it is not confirmed that the workers, and not the control plane, were the limit.
+- Each health check variant was run once, and the ramp is noisy, so differences between variants are indicative.
 - The failover test used a clean `docker stop`, which closes the port immediately. A worker that stops responding without closing the connection is harder for the balancer and is not tested yet.
 - Images are built on the workers for now. Building once in CI and pulling a finished image is a planned improvement.
 
@@ -217,6 +234,7 @@ Raw k6 output for each run is saved in `load-tests/results/`.
 │   └── control/            HAProxy, Prometheus, Grafana
 │       ├── docker-compose.yml
 │       ├── haproxy.cfg
+│       ├── haproxy-variants/   experiment 4 configs (B and C)
 │       ├── .env.example
 │       ├── prometheus/
 │       │   ├── prometheus.yml
@@ -228,14 +246,17 @@ Raw k6 output for each run is saved in `load-tests/results/`.
 │   ├── common.js
 │   ├── steady.js
 │   ├── ramp.js
+│   ├── ramp-hard.js
 │   ├── failover.js
 │   ├── run.sh
 │   └── results/            saved run output
+├── docs/
+│   └── experiment-4.md
 ├── .gitignore
 └── README.md
 ```
 
-Planned additions: `infra/` (Terraform and Ansible), `docs/` (diagrams and experiment write-ups).
+Planned additions: `infra/` (Terraform and Ansible) and more write-ups in `docs/`.
 
 ## What this project demonstrates
 
