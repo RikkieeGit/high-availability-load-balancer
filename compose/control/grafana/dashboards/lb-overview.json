@@ -534,7 +534,7 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "CPU usage per worker",
+      "title": "CPU usage per server",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -589,7 +589,7 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Memory used per worker",
+      "title": "Memory used per server",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -644,8 +644,8 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "Swap used per worker",
-      "description": "Rising swap on a 1 GB worker means memory pressure.",
+      "title": "Swap used per server",
+      "description": "Rising swap on a 1 GB worker means memory pressure. control-panel is included.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

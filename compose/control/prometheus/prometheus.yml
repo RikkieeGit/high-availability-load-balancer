@@ -21,6 +21,11 @@ scrape_configs:
     scrape_timeout: 8s
     file_sd_configs:
       - files: ["/etc/prometheus/targets/workers.yml"]
+    # node_exporter on the control plane itself (compose network, no published port)
+    static_configs:
+      - targets: ["node-exporter"]
+        labels:
+          worker: control-panel
     relabel_configs:
       - source_labels: [__address__]
         regex: "([^:]+)(?::\\d+)?"

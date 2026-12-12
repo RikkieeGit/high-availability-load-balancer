@@ -7,12 +7,15 @@ export const TARGET = __ENV.TARGET || 'http://localhost';
 // Counts responses per worker, using the X-Served-By header set by the app
 const servedBy = new Counter('served_by_total');
 
-// Request mix: 80% fast requests, 20% CPU-burning requests (20 to 100 ms)
+// Share of requests that burn CPU (GET /work). Default 20%, override with WORK_SHARE=0.5
+const WORK_SHARE = Number(__ENV.WORK_SHARE || 0.2);
+
+// Request mix: fast requests plus CPU-burning requests of 20 to 100 ms
 export function hit(logFails) {
   const roll = Math.random();
   let url;
   let name;
-  if (roll < 0.8) {
+  if (roll >= WORK_SHARE) {
     url = `${TARGET}/`;
     name = 'GET /';
   } else {
