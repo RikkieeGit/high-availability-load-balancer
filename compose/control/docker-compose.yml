@@ -29,6 +29,7 @@ services:
       - "--storage.tsdb.retention.size=4GB"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
       - ./prometheus/targets:/etc/prometheus/targets:ro
       - prometheus-data:/prometheus
     ports:
@@ -65,6 +66,27 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: lb-lab-alertmanager
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+      - "--cluster.listen-address="
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./alertmanager/discord_webhook:/etc/alertmanager/discord_webhook:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "${TAILSCALE_IP}:9093:9093"
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   node-exporter:
     image: prom/node-exporter:v1.8.2
     container_name: lb-lab-node-exporter
@@ -84,3 +106,4 @@ services:
 volumes:
   prometheus-data:
   grafana-data:
+  alertmanager-data:

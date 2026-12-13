@@ -1,0 +1,56 @@
+groups:
+  - name: lb-lab
+    rules:
+      - alert: WorkerDown
+        expr: haproxy_server_status{proxy="app",state="UP"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.server }} is DOWN"
+          description: "HAProxy has marked {{ $labels.server }} as DOWN for more than 15 seconds."
+
+      - alert: AllWorkersDown
+        expr: sum(haproxy_server_status{proxy="app",state="UP"}) == 0
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: "All workers are DOWN"
+          description: "HAProxy has no healthy worker. The service is unavailable."
+
+      - alert: HAProxyDown
+        expr: up{job="haproxy"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: "HAProxy is not responding"
+          description: "Prometheus cannot scrape HAProxy. The load balancer may be down."
+
+      - alert: HighErrorRate
+        expr: (sum(rate(haproxy_backend_http_responses_total{proxy="app",code="5xx"}[1m])) or vector(0)) / sum(rate(haproxy_backend_http_responses_total{proxy="app"}[1m])) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of requests are failing"
+          description: "The 5xx rate has been above 5% for a minute."
+
+      - alert: HighLatency
+        expr: max(haproxy_server_response_time_average_seconds{proxy="app"}) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Average response time above 1 second"
+          description: "HAProxy sees an average backend response time above 1 second for 2 minutes."
+
+      - alert: ScrapeTargetDown
+        expr: up{job=~"app|node"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Metrics for {{ $labels.worker }} ({{ $labels.job }}) are not reachable"
+          description: "Prometheus has failed to scrape {{ $labels.instance }} for a minute."

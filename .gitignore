@@ -8,3 +8,4 @@ __pycache__/
 .vscode/
 *.log
 compose/control/prometheus/targets/workers.yml
+compose/control/alertmanager/discord_webhook
