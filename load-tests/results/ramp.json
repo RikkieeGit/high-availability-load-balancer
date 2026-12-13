@@ -1,0 +1,151 @@
+{
+    "metrics": {
+        "http_req_blocked": {
+            "avg": 0.01084005948275866,
+            "min": 0.002634,
+            "med": 0.00691,
+            "max": 1.164344,
+            "p(90)": 0.009004900000000003,
+            "p(95)": 0.010226499999999994
+        },
+        "http_req_waiting": {
+            "avg": 174.1936549044542,
+            "min": 147.982269,
+            "med": 152.08389549999998,
+            "max": 621.568195,
+            "p(90)": 239.5052361,
+            "p(95)": 265.8878995499998
+        },
+        "data_received": {
+            "count": 1328142,
+            "rate": 4916.294883550613
+        },
+        "http_reqs": {
+            "count": 6960,
+            "rate": 25.76336896921584
+        },
+        "served_by_total": {
+            "rate": 25.76336896921584,
+            "count": 6960
+        },
+        "iteration_duration": {
+            "avg": 174.6953393737063,
+            "min": 148.223052,
+            "med": 152.499751,
+            "max": 805.610064,
+            "p(90)": 239.81589750000003,
+            "p(95)": 266.3932348999999
+        },
+        "http_req_tls_handshaking": {
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 805.464825,
+            "p(90)": 239.62104580000002,
+            "p(95)": 266.0156579499998,
+            "avg": 174.4313314119254,
+            "min": 148.037751,
+            "med": 152.226224
+        },
+        "http_req_duration": {
+            "max": 805.464825,
+            "p(90)": 239.62104580000002,
+            "p(95)": 266.0156579499998,
+            "avg": 174.4313314119254,
+            "min": 148.037751,
+            "med": 152.226224,
+            "thresholds": {
+                "p(95)<2000": false
+            }
+        },
+        "served_by_total{server:worker-oracle1}": {
+            "count": 3480,
+            "rate": 12.88168448460792,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "checks": {
+            "passes": 6960,
+            "fails": 0,
+            "value": 1
+        },
+        "vus": {
+            "value": 0,
+            "min": 0,
+            "max": 15
+        },
+        "http_req_receiving": {
+            "avg": 0.20577822658045966,
+            "min": 0.013161,
+            "med": 0.0901805,
+            "max": 349.138046,
+            "p(90)": 0.159565,
+            "p(95)": 0.2033115499999999
+        },
+        "http_req_sending": {
+            "med": 0.0295395,
+            "max": 0.906135,
+            "p(90)": 0.041204100000000014,
+            "p(95)": 0.04988505,
+            "avg": 0.03189828089080456,
+            "min": 0.007041
+        },
+        "iterations": {
+            "rate": 25.76336896921584,
+            "count": 6960
+        },
+        "http_req_connecting": {
+            "avg": 0.0025473770114942526,
+            "min": 0,
+            "med": 0,
+            "max": 0.838534,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "vus_max": {
+            "value": 50,
+            "min": 50,
+            "max": 50
+        },
+        "served_by_total{server:worker-oracle2}": {
+            "count": 3480,
+            "rate": 12.88168448460792,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "data_sent": {
+            "count": 536404,
+            "rate": 1985.5710012303525
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 6960,
+            "thresholds": {
+                "rate<0.5": false
+            },
+            "value": 0
+        }
+    },
+    "root_group": {
+        "checks": {
+            "status is 200": {
+                "name": "status is 200",
+                "path": "::status is 200",
+                "id": "6210a8cd14cd70477eba5c5e4cb3fb5f",
+                "passes": 6960,
+                "fails": 0
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {}
+    }
+}
