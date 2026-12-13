@@ -2,7 +2,7 @@
 
 A hands-on infrastructure project that spreads traffic across servers on different cloud providers, survives server failures, and shows live per-server load on a dashboard.
 
-> **Status:** infrastructure, worker app, load balancer, monitoring and four load experiments are done. Alerting, a retuned connection limit and the silent-failure test are next. See [Progress](#progress).
+> **Status:** infrastructure, worker app, load balancer, monitoring, Discord alerting and four load experiments are done. A retuned connection limit and the silent-failure test are next. See [Progress](#progress).
 
 ---
 
@@ -22,7 +22,7 @@ This project builds that setup end to end, across two cloud providers and two re
 - **Failover:** active health checks remove a dead worker within seconds, and retries cover the gap (working, tested with a clean worker stop).
 - **Live dashboard:** Grafana shows requests per second, latency percentiles (p50/p95/p99), 5xx errors, CPU, memory, swap, active sessions and failed health checks for each worker (working).
 - **Load generator:** k6 scripts push traffic on demand, including a CPU-burning endpoint to trigger overload on purpose (working).
-- **Alerting:** a notification (Telegram or Discord) will fire when a worker goes down (planned).
+- **Alerting:** Alertmanager sends a Discord message when a worker goes down and again when it recovers (working).
 - **Private networking:** all traffic between servers runs over Tailscale (WireGuard). Worker app and metrics ports, Prometheus and Grafana are bound to Tailscale addresses only (working).
 
 ## Architecture
@@ -34,7 +34,7 @@ This project builds that setup end to end, across two cloud providers and two re
   +---------------------------------------------+
   |  control-panel (Hetzner, Helsinki)          |
   |  HAProxy | Prometheus | Grafana | k6        |
-  |  Alertmanager                  [planned]    |
+  |  Alertmanager                               |
   +--------------------+------------------------+
                        |  Tailscale (private, encrypted)
           +------------+------------+
@@ -60,10 +60,10 @@ This project builds that setup end to end, across two cloud providers and two re
 | Load balancing | HAProxy 2.8 |
 | Networking | Tailscale (WireGuard) |
 | Containers | Docker, Docker Compose |
-| Metrics and dashboards | Prometheus, node_exporter, Grafana |
+| Metrics, dashboards and alerts | Prometheus, node_exporter, Grafana, Alertmanager (Discord) |
 | Load testing | k6 (run in Docker) |
 | OS | Ubuntu 22.04 LTS |
-| Later phases | Alertmanager, GitHub Actions (CI/CD), Ansible, Terraform |
+| Later phases | GitHub Actions (CI/CD), Ansible, Terraform |
 
 ## Worker app
 
@@ -158,7 +158,7 @@ Raw k6 output for each run is saved in `load-tests/results/`. The procedure and 
 | 1. Base | Provision servers, join the Tailscale network, add swap, harden SSH and firewall | done |
 | 2. App | Worker app with health, normal, CPU-burn and metrics endpoints, deployed to both workers | done |
 | 3. Balancer | HAProxy with round robin and active health checks | done |
-| 4. Observability | Prometheus, exporters, Grafana dashboard, then alerts | dashboard done, alerts next |
+| 4. Observability | Prometheus, exporters, Grafana dashboard, then alerts | done |
 | 5. Experiments | Load and failure tests, recording the numbers | experiments 1 to 4 run, more planned |
 | 6. Hardening | Firewall rules, TLS, known-limitations list | planned |
 | 7. Automation | GitHub Actions deploys, then Ansible and Terraform so the setup can be rebuilt from scratch | planned |
@@ -183,7 +183,7 @@ Raw k6 output for each run is saved in `load-tests/results/`. The procedure and 
 | Traffic splits evenly across both workers under normal load | met (exact split in steady and ramp tests) |
 | With one worker killed, new requests succeed within about 5 seconds, and failed requests are counted | met for a clean stop (0 failed); a silent failure is not tested yet |
 | The dashboard reflects each server's load within about 10 seconds | met (5 second scrape and refresh, observed live) |
-| An alert reaches Telegram or Discord when a worker goes down | not yet |
+| An alert reaches Discord when a worker goes down | met (tested by stopping a worker) |
 | Only SSH and port 80 are reachable from the internet | not yet verified from outside |
 
 ## Progress
@@ -203,7 +203,7 @@ Raw k6 output for each run is saved in `load-tests/results/`. The procedure and 
 - [ ] Retune the connection limit (variant C2) and confirm which server saturates first
 - [ ] Silent-failure experiment (network cut)
 - [ ] Least connections and weighted balancing comparison
-- [ ] Alerting
+- [x] Alerting (Discord, tested by stopping a worker)
 - [ ] Host firewall on the workers (currently protected by Oracle network rules and Tailscale-only port binding)
 - [ ] External check that only SSH and port 80 are reachable
 - [ ] CI/CD and infrastructure as code
@@ -235,9 +235,11 @@ Raw k6 output for each run is saved in `load-tests/results/`. The procedure and 
 │       ├── docker-compose.yml
 │       ├── haproxy.cfg
 │       ├── haproxy-variants/   experiment 4 configs (B and C)
+│       ├── alertmanager/       Discord alert routing
 │       ├── .env.example
 │       ├── prometheus/
 │       │   ├── prometheus.yml
+│       │   ├── alert-rules.yml
 │       │   └── targets/workers.yml.example
 │       └── grafana/
 │           ├── provisioning/
